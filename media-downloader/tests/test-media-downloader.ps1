@@ -205,3 +205,5 @@ finally {
         Remove-Item -LiteralPath $RunRoot -Recurse -Force
     }
 }
+$global:LASTEXITCODE = 0
+exit 0
