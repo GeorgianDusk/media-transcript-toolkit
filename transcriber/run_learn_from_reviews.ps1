@@ -4,60 +4,13 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-
 $ScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Definition
-if (-not $ScriptRoot) {
-    $ScriptRoot = (Get-Location).Path
-}
-
-$TranscriberDir = Join-Path $ScriptRoot "tooling\transcriber"
-$SetupScript = Join-Path $TranscriberDir "setup_gpu_env.ps1"
-$VenvPython = Join-Path $TranscriberDir ".venv-gpu\Scripts\python.exe"
-$LearnScript = Join-Path $TranscriberDir "learn_from_reviews.py"
-
-function Assert-PathExists {
-    param(
-        [string]$PathValue,
-        [string]$Label
-    )
-    if (-not (Test-Path $PathValue)) {
-        throw "$Label not found: $PathValue"
-    }
-}
-
-function Invoke-Bootstrap {
-    Write-Host "Bootstrapping transcriber environment..."
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $SetupScript
-    if ($LASTEXITCODE -ne 0) {
-        throw "Setup script failed with exit code $LASTEXITCODE"
-    }
-}
-
-function Test-VenvHealth {
-    if (-not (Test-Path $VenvPython)) {
-        return $false
-    }
-    & $VenvPython -c "import json, difflib, hashlib, re" *> $null
-    return ($LASTEXITCODE -eq 0)
-}
-
-Assert-PathExists -PathValue $SetupScript -Label "Setup script"
-Assert-PathExists -PathValue $LearnScript -Label "Learn script"
-
-if (-not (Test-VenvHealth)) {
-    Invoke-Bootstrap
-    if (-not (Test-VenvHealth)) {
-        throw "Virtual environment health check failed after bootstrap. Run setup script manually and inspect errors."
-    }
-}
+$LearnScript = Join-Path $ScriptRoot "tooling\transcriber\learn_from_reviews.py"
+$PythonCommand = Get-Command python -ErrorAction SilentlyContinue
+if (-not $PythonCommand) { $PythonCommand = Get-Command python3 -ErrorAction SilentlyContinue }
+if (-not $PythonCommand) { throw "Python 3 was not found." }
+if (-not (Test-Path -LiteralPath $LearnScript)) { throw "Learn script not found: $LearnScript" }
 
 Write-Host "Learning from reviewed transcripts..."
-if ($LearnArgs -and $LearnArgs.Count -gt 0) {
-    & $VenvPython $LearnScript @LearnArgs
-}
-else {
-    & $VenvPython $LearnScript
-}
-
-$exitCode = $LASTEXITCODE
-exit $exitCode
+& $PythonCommand.Source $LearnScript @LearnArgs
+exit $LASTEXITCODE

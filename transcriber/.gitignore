@@ -1,5 +1,6 @@
-# GPU runtime
+# Runtime environments
 tooling/transcriber/.venv-gpu/
+tooling/transcriber/.venv-windows-*/
 tooling/transcriber/models/*
 !tooling/transcriber/models/.gitkeep
 tooling/transcriber/work/*

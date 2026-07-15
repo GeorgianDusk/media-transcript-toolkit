@@ -11,20 +11,35 @@ jobs:
   windows-tests:
     runs-on: windows-latest
     timeout-minutes: 10
-
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Test media downloader
+      - name: Test cross-platform downloader core
+        run: python .\media-downloader\tests\test_media_downloader.py
+      - name: Test PowerShell downloader adapter
         shell: powershell
         run: .\media-downloader\tests\test-media-downloader.ps1
-
       - name: Test transcriber static and core behavior
         shell: powershell
         run: .\transcriber\tests\test-transcriber-static.ps1 -PythonExe python
+
+  linux-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test cross-platform downloader core
+        run: python3 media-downloader/tests/test_media_downloader.py
+      - name: Check Bash entrypoints
+        run: bash -n download-and-transcribe.sh media-downloader/scripts/download-media.sh transcriber/run_transcribe.sh transcriber/run_learn_from_reviews.sh transcriber/tooling/transcriber/setup_env.sh transcriber/tests/test-transcriber-static.sh
+      - name: Test transcriber static and core behavior
+        run: bash transcriber/tests/test-transcriber-static.sh

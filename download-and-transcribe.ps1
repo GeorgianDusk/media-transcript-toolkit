@@ -8,6 +8,8 @@ param(
     [string]$DownloadSection,
     [string]$WhisperModel = "medium",
     [string]$Language = "en",
+    [ValidateSet("auto", "cuda", "cpu")]
+    [string]$Device = "auto",
     [switch]$NoCookies,
     [switch]$AllowAnySite,
     [switch]$AllowPlaylists,
@@ -17,80 +19,40 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-
 $RootDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
-if (-not $RootDir) {
-    $RootDir = (Get-Location).Path
-}
-
 $DownloaderScript = Join-Path $RootDir "media-downloader\scripts\download-media.ps1"
 $TranscriberScript = Join-Path $RootDir "transcriber\run_transcribe.ps1"
 $TranscriberInbox = Join-Path $RootDir "transcriber\recordings\current"
-
-if (-not $UrlsFile) {
-    $UrlsFile = Join-Path $RootDir "media-downloader\urls.txt"
-}
+if (-not $UrlsFile) { $UrlsFile = Join-Path $RootDir "media-downloader\urls.txt" }
 
 foreach ($required in @($DownloaderScript, $TranscriberScript)) {
-    if (-not (Test-Path -LiteralPath $required)) {
-        throw "Required script not found: $required"
-    }
+    if (-not (Test-Path -LiteralPath $required)) { throw "Required script not found: $required" }
 }
 
-$downloadParams = @{
-    UrlsFile = $UrlsFile
-    OutputDir = $TranscriberInbox
-    AudioOnly = $true
-}
-
-if ($CookiesFile) {
-    $downloadParams.CookiesFile = $CookiesFile
-}
-if ($CookiesFromBrowser) {
-    $downloadParams.CookiesFromBrowser = $CookiesFromBrowser
-}
-if ($YtDlpPath) {
-    $downloadParams.YtDlpPath = $YtDlpPath
-}
-if ($FfmpegPath) {
-    $downloadParams.FfmpegPath = $FfmpegPath
-}
-if ($DownloadSection) {
-    $downloadParams.DownloadSection = $DownloadSection
-}
-if ($NoCookies) {
-    $downloadParams.NoCookies = $true
-}
-if ($AllowAnySite) {
-    $downloadParams.AllowAnySite = $true
-}
-if ($AllowPlaylists) {
-    $downloadParams.AllowPlaylists = $true
-}
-if ($DryRun) {
-    $downloadParams.DryRun = $true
-}
+$downloadParams = @{ UrlsFile = $UrlsFile; OutputDir = $TranscriberInbox; AudioOnly = $true }
+if ($CookiesFile) { $downloadParams.CookiesFile = $CookiesFile }
+if ($CookiesFromBrowser) { $downloadParams.CookiesFromBrowser = $CookiesFromBrowser }
+if ($YtDlpPath) { $downloadParams.YtDlpPath = $YtDlpPath }
+if ($FfmpegPath) { $downloadParams.FfmpegPath = $FfmpegPath }
+if ($DownloadSection) { $downloadParams.DownloadSection = $DownloadSection }
+if ($NoCookies) { $downloadParams.NoCookies = $true }
+if ($AllowAnySite) { $downloadParams.AllowAnySite = $true }
+if ($AllowPlaylists) { $downloadParams.AllowPlaylists = $true }
+if ($DryRun) { $downloadParams.DryRun = $true }
 
 Write-Host "Step 1 of 2: download audio"
 & $DownloaderScript @downloadParams
-
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($DryRun) {
     Write-Host "Dry run complete. Transcription was not started."
     return
 }
 
-$transcribeArgs = @(
-    "--whisper-model", $WhisperModel,
-    "--language", $Language
-)
-if ($AllowMediumFallback) {
-    $transcribeArgs += "--allow-medium-fallback"
-}
-if ($KeepIntermediates) {
-    $transcribeArgs += "--keep-intermediates"
-}
+$transcribeArgs = @("--whisper-model", $WhisperModel, "--language", $Language)
+if ($AllowMediumFallback) { $transcribeArgs += "--allow-medium-fallback" }
+if ($KeepIntermediates) { $transcribeArgs += "--keep-intermediates" }
 
 Write-Host ""
 Write-Host "Step 2 of 2: transcribe downloaded audio"
-& $TranscriberScript @transcribeArgs
+& $TranscriberScript -Device $Device @transcribeArgs
 exit $LASTEXITCODE

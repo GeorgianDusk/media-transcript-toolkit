@@ -1,38 +1,25 @@
 # Transcriber User Guide
 
-## One-command run
-
-Put supported audio or video files in:
-
-```text
-recordings/current/
-```
-
-Then run:
+Put supported audio or video files in `recordings/current/`, then run the Windows or Linux launcher:
 
 ```powershell
 .\run_transcribe.ps1
 ```
 
-The launcher creates or repairs the local GPU environment when needed, verifies CUDA, and starts the transcription pipeline. It stops if GPU support is unavailable.
-
-## One file
-
-```powershell
-.\run_transcribe.ps1 --input recordings/current/example.m4a
+```bash
+./run_transcribe.sh
 ```
 
-The input must be inside `recordings/current/`.
+The default device is `auto`: CUDA is selected when an NVIDIA runtime passes preflight, otherwise the launcher prepares and uses CPU. Force a runtime with `-Device cpu|cuda` on Windows or `--device cpu|cuda` on Linux.
 
-## Results
+For CPU use, `--whisper-model base` or `small` is usually more practical than the default `medium` model.
 
-- transcripts: `transcripts/`
-- processed source files: `recordings/archive/`
-- run summaries: `docs/run_reports/`
-- run history: `docs/run_history.log`
+To process one file:
 
-The source file moves to the archive only after its transcript is successfully written. Generated outputs are ignored by Git.
+```text
+--input recordings/current/example.m4a
+```
 
-## Quality note
+The input must be inside `recordings/current/`. Results go to `transcripts/`; successfully processed media moves to `recordings/archive/`; run summaries go to `docs/run_reports/` and `docs/run_history.log`.
 
-The recovery ladder and repetition checks reduce common Whisper loops and low-quality output, but transcription is never a perfect source of truth. Review names, numbers, quotations, and important claims against the recording.
+The recovery ladder and repetition checks reduce common Whisper loops, but transcription is never a perfect source of truth. Review names, numbers, quotations, and important claims against the recording.

@@ -20,11 +20,11 @@ import imageio_ffmpeg
 import soundfile as sf
 
 from console_utils import configure_console_streams
-from gpu_utils import get_torch_cuda_status, prepend_nvidia_runtime_paths
+from runtime_utils import get_torch_runtime_status, prepend_nvidia_runtime_paths
 
 configure_console_streams()
 
-TOOL_VERSION = "v4.1.1"
+TOOL_VERSION = "v4.2.0"
 
 SUPPORTED_EXTENSIONS = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".webm", ".mp4"}
 
@@ -294,8 +294,9 @@ class TqdmProgressPatch:
 
 
 class ModelStore:
-    def __init__(self):
+    def __init__(self, device: str):
         self._cache: dict[str, Any] = {}
+        self.device = device
 
     def get(self, model_name: str):
         import whisper
@@ -303,7 +304,7 @@ class ModelStore:
         if model_name not in self._cache:
             self._cache[model_name] = whisper.load_model(
                 model_name,
-                device="cuda",
+                device=self.device,
                 download_root=str(MODELS_DIR),
             )
         return self._cache[model_name]
@@ -369,17 +370,16 @@ def ensure_directories() -> None:
     TRANSCRIPTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def require_cuda() -> str:
+def require_runtime(requested_device: str) -> tuple[str, str]:
     prepend_nvidia_runtime_paths()
-    status = get_torch_cuda_status()
+    status = get_torch_runtime_status(requested_device)
     if not status["ok"]:
         raise RuntimeError(
-            "CUDA is required but unavailable. Use '.\\run_transcribe.bat' (or '.\\run_transcribe.ps1') "
-            "or manually activate tooling/transcriber/.venv-gpu and run "
-            "'python tooling/transcriber/gpu_preflight.py'. "
-            f"Details: {status.get('error', 'torch.cuda.is_available() returned False')}"
+            f"The requested transcription device '{requested_device}' is unavailable. "
+            "Run through the Windows or Linux launcher so the matching environment can be prepared. "
+            f"Details: {status.get('error', 'runtime preflight failed')}"
         )
-    return str(status.get("cuda_device_name"))
+    return str(status["selected_device"]), str(status.get("runtime_name") or status["selected_device"])
 
 
 def path_in_current(input_path: Path) -> bool:
@@ -513,13 +513,13 @@ def parse_attempt_success_speed(line: str) -> float | None:
     return audio_seconds / duration
 
 
-def get_historical_speed_prior(model_name: str, gpu_name: str | None) -> tuple[float, str]:
+def get_historical_speed_prior(model_name: str, runtime_name: str | None) -> tuple[float, str]:
     if not RUN_HISTORY_LOG.exists():
         return get_default_speed_prior(model_name), "default"
 
     samples: list[float] = []
     current_model: str | None = None
-    current_gpu: str | None = None
+    current_runtime: str | None = None
 
     with RUN_HISTORY_LOG.open("r", encoding="utf-8", errors="ignore") as handle:
         for raw_line in handle:
@@ -529,8 +529,8 @@ def get_historical_speed_prior(model_name: str, gpu_name: str | None) -> tuple[f
             if line.startswith("whisper_model="):
                 current_model = line.split("=", 1)[1]
                 continue
-            if line.startswith("gpu="):
-                current_gpu = line.split("=", 1)[1]
+            if line.startswith("runtime=") or line.startswith("gpu="):
+                current_runtime = line.split("=", 1)[1]
                 continue
 
             if "attempt_end " in line and "status=success" in line:
@@ -539,7 +539,7 @@ def get_historical_speed_prior(model_name: str, gpu_name: str | None) -> tuple[f
                     continue
                 if current_model != model_name:
                     continue
-                if gpu_name and current_gpu and current_gpu != gpu_name:
+                if runtime_name and current_runtime and current_runtime != runtime_name:
                     continue
                 samples.append(speed)
                 continue
@@ -553,7 +553,7 @@ def get_historical_speed_prior(model_name: str, gpu_name: str | None) -> tuple[f
                     continue
                 if current_model != model_name:
                     continue
-                if gpu_name and current_gpu and current_gpu != gpu_name:
+                if runtime_name and current_runtime and current_runtime != runtime_name:
                     continue
                 samples.append(speed)
 
@@ -939,7 +939,11 @@ def run_whisper_decode(
 
     kwargs = {**decode_options}
     kwargs["language"] = language
-    kwargs["fp16"] = True
+    try:
+        model_device = next(model.parameters()).device.type
+    except (AttributeError, StopIteration):
+        model_device = "cpu"
+    kwargs["fp16"] = model_device == "cuda"
 
     with TqdmProgressPatch(progress_callback):
         return whisper_transcribe_module.transcribe(
@@ -1251,16 +1255,17 @@ def run_stage_ladder(
     language: str | None,
     primary_model: str,
     allow_medium_fallback: bool,
-    gpu_name: str | None,
+    device: str,
+    runtime_name: str | None,
     run_log_handle: TextIO | None,
 ) -> tuple[StageAttempt, list[dict[str, Any]]]:
-    model_store = ModelStore()
+    model_store = ModelStore(device)
     stage_plan = build_stage_plan(primary_model, allow_medium_fallback)
     stage_history: list[dict[str, Any]] = []
     latest_chunk_attempt: StageAttempt | None = None
 
     for stage in stage_plan:
-        prior_speed_x, prior_source = get_historical_speed_prior(stage.model_name, gpu_name)
+        prior_speed_x, prior_source = get_historical_speed_prior(stage.model_name, runtime_name)
         write_event(
             run_log_handle,
             (
@@ -1371,7 +1376,8 @@ def process_single_file(
     language: str | None,
     allow_medium_fallback: bool,
     correction_rules: list[CorrectionRule],
-    gpu_name: str | None,
+    device: str,
+    runtime_name: str | None,
     run_log_handle: TextIO | None,
 ) -> dict[str, Any]:
     now = datetime.now()
@@ -1432,7 +1438,8 @@ def process_single_file(
             language=language,
             primary_model=whisper_model,
             allow_medium_fallback=allow_medium_fallback,
-            gpu_name=gpu_name,
+            device=device,
+            runtime_name=runtime_name,
             run_log_handle=run_log_handle,
         )
         write_event(run_log_handle, "step=transcribe done")
@@ -1531,7 +1538,8 @@ def write_batch_report(
     run_started_at: datetime,
     run_id: str,
     args: argparse.Namespace,
-    gpu_name: str | None,
+    device: str,
+    runtime_name: str | None,
     results: list[dict[str, Any]],
     successes: int,
     failures: int,
@@ -1544,7 +1552,8 @@ def write_batch_report(
         "",
         f"- Run ID: `{run_id}`",
         f"- Generated: `{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}`",
-        f"- GPU: `{gpu_name or 'unknown'}`",
+        f"- Device: `{device}`",
+        f"- Runtime: `{runtime_name or 'unknown'}`",
         f"- Model: `{args.whisper_model}`",
         f"- Language: `{args.language or 'auto'}`",
         f"- Allow Medium Fallback: `{args.allow_medium_fallback}`",
@@ -1601,8 +1610,8 @@ def write_batch_report(
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Transcribe recordings from recordings/current using CUDA. "
-            "With --input, process one file. Without --input, auto-process all supported files."
+            "Transcribe recordings from recordings/current using CUDA or CPU. "
+            "With --input, process one file; otherwise process all supported files."
         )
     )
     parser.add_argument(
@@ -1626,6 +1635,12 @@ def parse_args() -> argparse.Namespace:
         help="Language code (default: en). Use 'auto' to enable auto-detect.",
     )
     parser.add_argument(
+        "--device",
+        choices=("auto", "cuda", "cpu"),
+        default="auto",
+        help="Inference device (default: auto; CUDA when available, otherwise CPU).",
+    )
+    parser.add_argument(
         "--allow-medium-fallback",
         action="store_true",
         help="Emergency-only: allow medium fallback after all primary-model recovery stages fail.",
@@ -1644,7 +1659,8 @@ def main() -> int:
     run_started_perf = perf_counter()
     run_id = run_started_at.strftime("%Y%m%d_%H%M%S_%f")
     mode = "auto"
-    gpu_name: str | None = None
+    selected_device = "unknown"
+    runtime_name: str | None = None
     retries = 0
     successes = 0
     failures = 0
@@ -1681,9 +1697,10 @@ def main() -> int:
             for index, input_path in enumerate(input_paths, start=1):
                 write_run_log_line(run_log_handle, f"file_{index}={to_display_path(input_path)}")
 
-            gpu_name = require_cuda()
-            log(f"gpu={gpu_name}")
-            write_run_log_line(run_log_handle, f"gpu={gpu_name}")
+            selected_device, runtime_name = require_runtime(args.device)
+            log(f"device={selected_device} runtime={runtime_name}")
+            write_run_log_line(run_log_handle, f"device={selected_device}")
+            write_run_log_line(run_log_handle, f"runtime={runtime_name}")
             write_run_log_line(run_log_handle, f"whisper_model={args.whisper_model}")
             write_run_log_line(run_log_handle, f"language={'auto' if args.language is None else args.language}")
             write_run_log_line(run_log_handle, f"allow_medium_fallback={args.allow_medium_fallback}")
@@ -1715,7 +1732,8 @@ def main() -> int:
                             language=args.language,
                             allow_medium_fallback=args.allow_medium_fallback,
                             correction_rules=correction_rules,
-                            gpu_name=gpu_name,
+                            device=selected_device,
+                            runtime_name=runtime_name,
                             run_log_handle=run_log_handle,
                         )
                         duration = perf_counter() - attempt_started
@@ -1840,7 +1858,8 @@ def main() -> int:
                     run_started_at=run_started_at,
                     run_id=run_id,
                     args=args,
-                    gpu_name=gpu_name,
+                    device=selected_device,
+                    runtime_name=runtime_name,
                     results=results,
                     successes=successes,
                     failures=failures,

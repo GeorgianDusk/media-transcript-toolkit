@@ -1,24 +1,12 @@
-# Transcriber Runtime
+# Transcriber runtime
 
-Implementation files for the local GPU transcriber.
+This folder contains the shared Windows/Linux Whisper runtime.
 
-## Components
-
-- `console_utils.py` - makes Windows console output safe for Unicode media filenames
-- `transcribe.py` - CUDA Whisper pipeline, quality gates, recovery stages, transcript rendering, source archival, and run reporting
+- `transcribe.py` - local transcription, recovery, quality checks, reports, and archival
+- `runtime_utils.py` - automatic CPU/CUDA selection and runtime inspection
+- `runtime_preflight.py` - validates the requested device
+- `setup_env.ps1` / `setup_env.sh` - create OS/device-specific environments and install PyTorch plus runtime dependencies
 - `learn_from_reviews.py` - builds local correction memory from reviewed transcript pairs
-- `setup_gpu_env.ps1` - creates `.venv-gpu`, installs CUDA-enabled PyTorch and runtime dependencies, and runs preflight
-- `gpu_preflight.py` - verifies Python, PyTorch CUDA, the GPU device, and `nvidia-smi`
-- `gpu_utils.py` - shared CUDA/runtime path helpers
-- `requirements.txt` - pinned non-PyTorch dependencies
+- `gpu_utils.py`, `gpu_preflight.py`, and `setup_gpu_env.ps1` - compatibility entrypoints for older CUDA-only usage
 
-## Generated state
-
-These paths stay local and are ignored by Git:
-
-- `.venv-gpu/`
-- `models/`
-- `work/`
-- `corrections/*.json`
-
-Model weights, temporary audio, correction memory, and environment files must not be committed.
+Generated environments, model weights, correction memory, work files, and reports are ignored by Git. Use the top-level launchers instead of invoking this folder directly unless troubleshooting.

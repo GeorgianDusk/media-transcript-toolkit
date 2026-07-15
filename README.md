@@ -1,151 +1,137 @@
 # Media Transcript Toolkit
 
-A Windows toolkit for downloading X Spaces, X videos, and YouTube videos, then transcribing them locally with OpenAI Whisper.
-
-It combines two independent tools:
+A Windows and Linux toolkit for downloading X Spaces, X videos, and YouTube videos, then transcribing them locally with OpenAI Whisper.
 
 | Tool | What it does |
 | --- | --- |
 | [Media downloader](media-downloader/README.md) | Wraps `yt-dlp` with an X/YouTube allowlist, safe defaults, cookie handling, audio extraction, and clear errors. |
-| [Local transcriber](transcriber/README.md) | Runs Whisper on an NVIDIA CUDA GPU with progress tracking, quality checks, recovery stages, Markdown output, and optional correction learning. |
+| [Local transcriber](transcriber/README.md) | Runs Whisper on an NVIDIA CUDA GPU when available or on CPU, with progress tracking, quality checks, recovery stages, Markdown output, and optional correction learning. |
 
-The downloader and transcriber can be used separately or as one workflow.
+The tools can be used separately or as one workflow. Downloads do not require a GPU.
 
-## What you need
+## Requirements
 
-- Windows 10 or 11
-- PowerShell 5.1 or PowerShell 7
-- Python
+- Windows 10/11 with PowerShell 5.1+ or a current Linux distribution with Bash
+- Python 3
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp)
 - [ffmpeg](https://ffmpeg.org/)
-- an NVIDIA GPU with a current driver and CUDA support for transcription
+- optional: an NVIDIA GPU and current driver for much faster transcription
 
-Downloading does not require a GPU. The included transcriber is intentionally GPU-only.
+The launcher creates an isolated Python environment on first use. `--device auto` is the default: it uses CUDA when it passes preflight and otherwise falls back to CPU. Separate environments are used for Windows/Linux and CPU/CUDA.
 
 ## Install
 
-Clone the repository:
-
-```powershell
+```text
 git clone https://github.com/GeorgianDusk/media-transcript-toolkit.git
 cd media-transcript-toolkit
 ```
 
-Install `yt-dlp`, `ffmpeg`, and Python with your preferred Windows package manager or their official installers. Confirm that each command is available:
+Install Python, `yt-dlp`, and `ffmpeg` using their official instructions or your OS package manager, then confirm they are available.
+
+Windows:
 
 ```powershell
+python --version
 yt-dlp --version
 ffmpeg -version
-python --version
-nvidia-smi
 ```
 
-You may instead place `yt-dlp.exe` and `ffmpeg.exe` inside `media-downloader/`. They are ignored by Git.
+Linux:
 
-## Fastest workflow: download and transcribe
+```bash
+python3 --version
+yt-dlp --version
+ffmpeg -version
+```
 
-1. Create your private URL list:
+On Ubuntu/Debian, also install `python3-venv` if it is not already present.
 
-   ```powershell
-   Copy-Item .\media-downloader\urls.example.txt .\media-downloader\urls.txt
-   ```
+## Download and transcribe
 
-2. Add one recorded X Space, X video, or YouTube video URL per line.
+Create a private URL list and add one recorded X Space, X video, or YouTube video URL per line.
 
-3. Run:
+Windows:
 
-   ```powershell
-   .\download-and-transcribe.ps1
-   ```
+```powershell
+Copy-Item .\media-downloader\urls.example.txt .\media-downloader\urls.txt
+.\download-and-transcribe.ps1
+```
 
-The script downloads audio into `transcriber/recordings/current/`, bootstraps the local CUDA transcription environment on the first run, writes Markdown files to `transcriber/transcripts/`, and moves successfully processed source audio to `transcriber/recordings/archive/`.
+Linux:
 
-The first transcription run can take a while because it installs CUDA-enabled PyTorch and downloads the Whisper model.
+```bash
+cp media-downloader/urls.example.txt media-downloader/urls.txt
+./download-and-transcribe.sh
+```
 
-### Useful combined options
+The workflow downloads audio into `transcriber/recordings/current/`, writes Markdown transcripts to `transcriber/transcripts/`, and archives successfully processed source audio in `transcriber/recordings/archive/`.
 
-Use browser cookies for media your logged-in account is allowed to view:
+### Choose the transcription device
+
+Automatic selection is the default. You can force a device for testing or predictable operation:
+
+```powershell
+.\download-and-transcribe.ps1 -Device cuda
+.\download-and-transcribe.ps1 -Device cpu -WhisperModel base
+```
+
+```bash
+./download-and-transcribe.sh --device cuda
+./download-and-transcribe.sh --device cpu --whisper-model base
+```
+
+The default Whisper model is `medium`. It works on CPU but can be slow; `base` or `small` is usually more practical without an NVIDIA GPU.
+
+### Other useful options
+
+Windows:
 
 ```powershell
 .\download-and-transcribe.ps1 -CookiesFromBrowser chrome
-```
-
-Transcribe only the first ten minutes:
-
-```powershell
 .\download-and-transcribe.ps1 -DownloadSection "*00:00:00-00:10:00"
-```
-
-Use language auto-detection and a different Whisper model:
-
-```powershell
 .\download-and-transcribe.ps1 -Language auto -WhisperModel large-v3
+.\download-and-transcribe.ps1 -DryRun
 ```
 
-Preview the download command without downloading or transcribing:
+Linux:
 
-```powershell
-.\download-and-transcribe.ps1 -DryRun
+```bash
+./download-and-transcribe.sh --cookies-from-browser firefox
+./download-and-transcribe.sh --download-section "*00:00:00-00:10:00"
+./download-and-transcribe.sh --language auto --whisper-model large-v3
+./download-and-transcribe.sh --dry-run
 ```
 
 ## Use each tool separately
 
-Download media into `media-downloader/downloads/`:
-
-```powershell
-cd .\media-downloader
-Copy-Item .\urls.example.txt .\urls.txt
-.\scripts\download-media.ps1
-```
-
-Extract audio directly into the transcription inbox:
-
-```powershell
-.\scripts\download-media.ps1 -AudioOnly -OutputDir ..\transcriber\recordings\current
-```
-
-Then transcribe:
-
-```powershell
-cd ..\transcriber
-.\run_transcribe.ps1
-```
-
-See the two tool READMEs for every option and the review-learning workflow.
+See the [downloader guide](media-downloader/README.md) and [transcriber guide](transcriber/README.md) for individual commands, options, outputs, and the review-learning workflow.
 
 ## Privacy and safety
 
-The repository ignores:
+The repository ignores URL lists, cookies, downloaded/archived media, transcripts, reviewed pairs, model weights, virtual environments, temporary audio, logs, and correction memory. Never commit or share browser cookies.
 
-- `cookies.txt` and URL lists
-- downloaded and archived media
-- transcripts and reviewed transcript pairs
-- model weights and virtual environments
-- temporary audio, logs, run reports, and correction memory
+Transcription runs locally. Results can still contain private information or errors, so review important names, numbers, quotations, and claims before sharing.
 
-Do not remove those ignore rules unless you have reviewed every affected file. Browser cookies are account credentials: never commit, paste, screenshot, or share them.
-
-The transcription pipeline runs locally. Transcripts may still contain private, personal, confidential, or inaccurate information, so review them before sharing.
-
-## Legal note
-
-Use the downloader only for media you own or have permission to save, and follow the relevant website terms and applicable law. The toolkit does not bypass DRM or access controls. Cookies only let `yt-dlp` use a session that already has legitimate access.
+Use the downloader only for media you own or have permission to save, and follow the relevant site terms and applicable law. The toolkit does not bypass DRM or access controls.
 
 ## Tests
 
-Run the offline downloader suite:
+Windows:
 
 ```powershell
+python .\media-downloader\tests\test_media_downloader.py
 .\media-downloader\tests\test-media-downloader.ps1
+.\transcriber\tests\test-transcriber-static.ps1 -PythonExe python
 ```
 
-Run transcriber static and core tests without installing the GPU stack:
+Linux:
 
-```powershell
-.\transcriber\tests\test-transcriber-static.ps1
+```bash
+python3 media-downloader/tests/test_media_downloader.py
+bash transcriber/tests/test-transcriber-static.sh
 ```
 
-GitHub Actions runs both suites on Windows. A real end-to-end transcription test must be run locally on a CUDA-capable machine.
+GitHub Actions runs offline tests on both Windows and Ubuntu. Real CPU/CUDA transcription tests require local model downloads and media samples.
 
 ## License
 
