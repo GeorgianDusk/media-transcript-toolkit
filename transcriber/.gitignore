@@ -1,0 +1,28 @@
+# GPU runtime
+tooling/transcriber/.venv-gpu/
+tooling/transcriber/models/*
+!tooling/transcriber/models/.gitkeep
+tooling/transcriber/work/*
+!tooling/transcriber/work/.gitkeep
+
+# Generated/private media and transcripts
+recordings/current/*
+!recordings/current/.gitkeep
+recordings/archive/*
+!recordings/archive/.gitkeep
+transcripts/*
+!transcripts/.gitkeep
+
+# Review pairs may contain private transcript content.
+reviews/raw/*
+!reviews/raw/.gitkeep
+reviews/final/*
+!reviews/final/.gitkeep
+
+# Runtime state
+docs/run_history.log
+docs/run_reports/
+tooling/transcriber/corrections/*.json
+!tooling/transcriber/corrections/.gitkeep
+__pycache__/
+*.pyc

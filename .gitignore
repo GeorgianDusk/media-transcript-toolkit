@@ -1,0 +1,52 @@
+# Operating-system and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.venv-*/
+**/.venv-gpu/
+
+# Secrets and local inputs
+**/cookies.txt
+**/urls.txt
+*.cookies
+.env
+.env.*
+
+# Executables placed beside the downloader
+**/yt-dlp.exe
+**/ffmpeg.exe
+
+# Downloader outputs
+media-downloader/downloads/*
+!media-downloader/downloads/.gitkeep
+*.part
+*.ytdl
+*.temp
+*.tmp
+
+# Transcriber outputs and private working data
+transcriber/recordings/current/*
+!transcriber/recordings/current/.gitkeep
+transcriber/recordings/archive/*
+!transcriber/recordings/archive/.gitkeep
+transcriber/transcripts/*
+!transcriber/transcripts/.gitkeep
+transcriber/reviews/raw/*
+!transcriber/reviews/raw/.gitkeep
+transcriber/reviews/final/*
+!transcriber/reviews/final/.gitkeep
+transcriber/docs/run_history.log
+transcriber/docs/run_reports/
+transcriber/tooling/transcriber/models/*
+!transcriber/tooling/transcriber/models/.gitkeep
+transcriber/tooling/transcriber/work/*
+!transcriber/tooling/transcriber/work/.gitkeep
+transcriber/tooling/transcriber/corrections/*.json
+!transcriber/tooling/transcriber/corrections/.gitkeep

@@ -1,0 +1,14 @@
+# Copy this file to urls.txt, then add one URL per line.
+# Blank lines and lines starting with # are ignored.
+
+# X video/status:
+# https://x.com/example/status/POST_ID
+
+# Recorded X Space:
+# https://x.com/i/spaces/SPACE_ID
+
+# YouTube video:
+# https://www.youtube.com/watch?v=VIDEO_ID
+
+# YouTube short link:
+# https://youtu.be/VIDEO_ID

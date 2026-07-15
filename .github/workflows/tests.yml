@@ -1,0 +1,30 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-tests:
+    runs-on: windows-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test media downloader
+        shell: powershell
+        run: .\media-downloader\tests\test-media-downloader.ps1
+
+      - name: Test transcriber static and core behavior
+        shell: powershell
+        run: .\transcriber\tests\test-transcriber-static.ps1 -PythonExe python

@@ -1,0 +1,11 @@
+cookies.txt
+urls.txt
+yt-dlp.exe
+ffmpeg.exe
+*.part
+*.ytdl
+*.temp
+*.tmp
+
+downloads/*
+!downloads/.gitkeep
