@@ -23,6 +23,7 @@ if (-not $PythonExe) {
 Write-Host "Using Python: $PythonExe"
 
 $Scripts = @(
+    "console_utils.py",
     "gpu_preflight.py",
     "gpu_utils.py",
     "learn_from_reviews.py",

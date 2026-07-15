@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 from pathlib import Path
 
 
@@ -38,7 +39,21 @@ def test_safe_phrase_filter() -> None:
     assert not learner.is_safe_phrase("??")
 
 
+def test_unicode_console_configuration() -> None:
+    console_utils = load_module("console_utils_test", TRANSCRIBER_DIR / "console_utils.py")
+
+    sample = "twitter" + chr(0xFF1A) + "spaces"
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="cp1252")
+    console_utils.configure_text_stream(stream)
+    stream.write(sample)
+    stream.flush()
+
+    assert raw.getvalue().decode("utf-8") == sample
+
+
 if __name__ == "__main__":
     test_revision_learning_candidates()
     test_safe_phrase_filter()
+    test_unicode_console_configuration()
     print("transcriber core tests passed")

@@ -19,9 +19,12 @@ from typing import Any, Callable, TextIO
 import imageio_ffmpeg
 import soundfile as sf
 
+from console_utils import configure_console_streams
 from gpu_utils import get_torch_cuda_status, prepend_nvidia_runtime_paths
 
-TOOL_VERSION = "v4.1.0"
+configure_console_streams()
+
+TOOL_VERSION = "v4.1.1"
 
 SUPPORTED_EXTENSIONS = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".webm", ".mp4"}
 
